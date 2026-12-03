@@ -631,16 +631,20 @@ header::before{animation:mpV17HeaderShine 8s ease-in-out infinite alternate!impo
 <div class="filters"><div class="field"><label>Search</label><input id="taskSearch" placeholder="Find a task or department" oninput="laterLoad()"></div><div class="field"><label>Frequency</label><select id="taskFrequencyFilter" onchange="loadDashboard()" aria-label="Filter tasks by frequency"><option value="">All frequencies</option><option value="D">Daily</option><option value="W">Weekly</option><option value="F">Fortnightly</option><option value="CW">Custom Weekly</option><option value="CF">Custom Fortnightly</option><option value="M">Monthly</option><option value="Q">Quarterly</option><option value="H">Half-Yearly</option><option value="Y">Yearly</option></select></div><div class="field hidden" id="employeeFilterWrap"><label>Employee</label><select id="employeeFilter" onchange="loadDashboard()"><option value="">My tasks</option></select></div></div><div id="taskItems"></div><p id="taskLimit" class="tiny muted"></p></div></section>
 <section id="tasks" class="view hidden"><div class="panel"><h2>Create & assign task</h2><p class="muted tiny">Set up standard or advanced schedules. Every scheduled round gets a separate deadline and Done button.</p><div class="field"><label>Task description</label><textarea id="taskDescription" rows="3" placeholder="Enter task"></textarea></div><div class="formgrid"><div class="field"><label>Employee</label><select id="taskOwner"></select></div><div class="field"><label>Frequency</label><select id="taskFrequency"><option value="D">Daily</option><option value="W">Weekly</option><option value="F">Fortnightly (14 days)</option><option value="M">Monthly</option><option value="Q">Quarterly</option><option value="H">Half yearly</option><option value="Y">Yearly</option><option value="E1st" disabled>1st weekday</option><option value="E2nd" disabled>2nd weekday</option><option value="E3rd" disabled>3rd weekday</option><option value="E4th" disabled>4th weekday</option><option value="ELast" disabled>Last weekday</option></select></div><div class="field"><label>First planned date</label><input id="taskStart" type="date"></div></div><div class="mp-advanced-builder"><div class="field"><label for="mpScheduleType">Schedule type</label><select id="mpScheduleType" onchange="mpSetAdvancedMode()"><option value="standard">Standard recurrence (existing)</option><option value="daily">Daily — multiple times</option><option value="weekly">Weekly — selected weekdays</option><option value="fortnightly">Fortnightly — alternate active weeks</option><option value="custom_weekly">Custom weekly — different times per day</option><option value="custom_fortnightly">Custom fortnightly — alternate weeks, different times</option></select></div>
 <div class="mp-advanced-fields hidden" id="mpAdvancedFields"><p class="muted tiny" id="mpAdvancedHelp">Every selected round becomes an independent task with its own deadline and score.</p><div class="mp-builder-days" id="mpBuilderDays"></div><div class="mp-time-list" id="mpBuilderTimes"></div><button type="button" class="btn light small" id="mpAddTimeBtn" onclick="mpAddScheduleTime()">＋ Add another time</button><p class="tiny muted">Sunday and company holidays are skipped. Deadline times use India Standard Time.</p></div></div>
-<button class="btn" onclick="addTask()">＋ Create task</button></div><div class="panel mp-cancel-panel"><h2>Cancel future task series</h2><p class="tiny muted">Choose an employee, then select a task series. All matching tasks are listed with frequency. Only future pending occurrences are cancelled; completed and past records stay.</p>
+<button class="btn" onclick="addTask()">＋ Create task</button></div><div class="panel mp-cancel-panel"><h2>Cancel future task series (simple)</h2><p class="tiny muted">Choose an employee, then select a task series. Shows standard frequencies such as daily, weekly and monthly. Only future pending occurrences are cancelled; completed and past records stay.</p>
  <div class="formgrid two"><div class="field"><label for="cancelEmployee">1. Select employee</label><select id="cancelEmployee" onchange="mpLoadEmployeeSeries()"><option value="">Choose employee…</option></select></div><div class="field"><label for="cancelSeriesFilter">2. Find a task</label><input type="search" id="cancelSeriesFilter" placeholder="Filter tasks by name or frequency" oninput="mpRenderEmployeeSeries()" autocomplete="off"></div></div>
  <div class="mp-series-info" id="cancelSeriesInfo" role="status" aria-live="polite">Select an employee to view their complete task list.</div>
  <div id="cancelSeriesList" class="mp-series-list" aria-label="Employee task series"></div>
  <div id="cancelSeriesSelected" class="mp-series-selected hidden" aria-live="polite"></div>
  <div class="actions" style="margin-top:16px"><button class="btn danger" id="cancelSeriesBtn" onclick="mpCancelSelectedEmployeeSeries()" disabled>Cancel future series</button></div>
- </div><div class="panel mp-advanced-management"><h2>Manage advanced recurring schedules</h2><p class="muted tiny">Select an employee to see custom / multi-round schedules. Cancel future only; completed tasks remain in reports.</p><div class="formgrid two"><div class="field"><label>Employee</label><select id="mpAdvancedManagerEmployee" onchange="mpLoadAdvancedManager()"><option value="">Select employee…</option></select></div></div><div id="mpAdvancedManagerList" aria-live="polite"><p class="muted tiny">Choose an employee first.</p></div></div></section>
+ </div><div class="panel mp-advanced-management"><h2>Cancel future task series (advanced)</h2><p class="muted tiny">Select an employee to see custom / multi-round schedules. Cancel future only; completed tasks remain in reports.</p><div class="formgrid two"><div class="field"><label>Employee</label><select id="mpAdvancedManagerEmployee" onchange="mpLoadAdvancedManager()"><option value="">Select employee…</option></select></div></div><div id="mpAdvancedManagerList" aria-live="polite"><p class="muted tiny">Choose an employee first.</p></div></div></section>
 <section id="holidays" class="view hidden"><div class="panel"><div class="rowbetween"><h2>Holiday calendar</h2><span id="holidayCount" class="pill"></span></div><div id="holidayForm" class="hidden"><div class="formgrid"><div class="field"><label>Date</label><input type="date" id="holidayDate"></div><div class="field"><label>Holiday name</label><input id="holidayName" placeholder="e.g. Christmas"></div><div class="field"><label>Type</label><select id="holidayType"><option value="GH">General holiday</option><option value="RH">Restricted holiday</option></select></div></div><button class="btn" onclick="saveHoliday()">＋ Save holiday</button></div><div id="holidayItems"></div></div></section>
 <section id="employees" class="view hidden"><div class="panel"><h2>Employee & role management</h2><p class="muted tiny">Only the two designated Admin emails have Admin access. Other users may be Employee or Coordinator.</p><div class="formgrid"><div class="field"><label>Full name</label><input id="personName"></div><div class="field"><label>Department</label><input id="personDepartment"></div><div class="field"><label>Work email</label><input id="personEmail" type="email"></div><div class="field"><label>Role</label><select id="personRole"><option value="employee">Employee</option><option value="coordinator">Coordinator</option></select></div></div><button class="btn" onclick="saveEmployee()">Save employee / update role</button><div id="employeeItems"></div></div></section>
 <section id="score" class="view hidden"><div class="panel"><div class="rowbetween"><h2 id="mpScheduleMonth">Monthly Schedule</h2><div class="field hidden" id="mpScheduleEmployeeWrap"><label for="mpScheduleEmployee">Employee</label><select id="mpScheduleEmployee" onchange="loadScore()"></select></div><div class="actions"><button class="btn light" id="mpScheduleExport" onclick="exportMonthlySchedule()" disabled>Export CSV</button><button class="btn light" id="mpSchedulePrint" onclick="exportMonthlyPdf()" disabled>Export PDF</button><button class="btn light hidden" id="mpScheduleBrowserPrint" onclick="printSelectedSchedule()" disabled>Print</button></div></div><div id="mpScheduleDays"></div></div></section>
+<section id="checklist" class="view hidden"><div class="panel">
+<div class="formgrid two"><div class="field"><label for="myChecklistSearch">Search tasks</label><input id="myChecklistSearch" type="search" placeholder="Find a task" oninput="renderMyChecklist()"></div>
+<div class="field"><label for="myChecklistFrequency">Frequency</label><select id="myChecklistFrequency" onchange="renderMyChecklist()"><option value="">All frequencies</option></select></div></div>
+<div id="myChecklistResults" aria-live="polite"></div></div></section>
 <section id="reports" class="view hidden"><div class="panel"><h2>Employee performance report</h2><div class="formgrid"><div class="field"><label>Employee</label><select id="reportEmployee"></select></div><div class="field"><label>From date</label><input type="date" id="reportFrom"></div><div class="field"><label>To date</label><input type="date" id="reportTo"></div></div><div class="actions"><button class="btn" id="generateReportBtn" onclick="runReport()">Generate report</button><button class="btn light hidden" id="exportReportBtn" onclick="exportReport()">↓ Export CSV (all rows)</button><button type="button" class="btn light hidden" id="mpWebReportPdf">Export PDF</button></div><p id="reportProgress" class="tiny muted" aria-live="polite"></p><div id="reportResult"></div></div></section>
 <section id="overdue" class="view hidden"><div class="panel"><h2>Employee overdue tasks</h2><p class="muted tiny">View tasks whose planned date is inside the selected range, before today, and still incomplete. Completed and cancelled tasks are excluded.</p>
 <div class="mp-overdue-filters"><div class="field"><label for="overduePerson">Employee</label><select id="overduePerson" onchange="loadOverdue()"><option value="">Choose employee…</option></select></div>
@@ -759,8 +763,8 @@ case 'mpGetDoers':{const p=await currentProfile();if(p.role!=='admin')throw Erro
 
 let token='',me=null,otpEmail='',busy=false,currentPage='dashboard',doers=[],delay;
 const mpCache=new Map();function cachedCall(key,ttl,name,...args){const now=Date.now(),x=mpCache.get(key);if(x&&x.expires>now)return Promise.resolve(x.value);if(x&&x.inflight)return x.inflight;const p=call(name,...args).then(v=>{mpCache.set(key,{value:v,expires:Date.now()+ttl});return v}).catch(e=>{mpCache.delete(key);throw e});mpCache.set(key,{inflight:p,expires:0});return p}function clearAppCache(){mpCache.clear()}
-const $=id=>document.getElementById(id),pages=['dashboard','tasks','holidays','employees','score','reports','overdue','profile'];
-const menus={employee:[['dashboard','◈','Dashboard'],['score','▦','Monthly Schedule']],coordinator:[['dashboard','◈','Dashboard'],['score','▦','Monthly Schedule'],['overdue','◷','Employee overdue']],admin:[['dashboard','◈','Dashboard'],['score','▦','Monthly Schedule'],['tasks','✚','Tasks'],['holidays','▦','Holidays'],['employees','♙','Employees'],['reports','▤','Reports'],['overdue','◷','Employee overdue'],['profile','⚙','Profile']]};
+const $=id=>document.getElementById(id),pages=['dashboard','checklist','tasks','holidays','employees','score','reports','overdue','profile'];
+const menus={employee:[['dashboard','◈','Dashboard'],['score','▦','Monthly Schedule'],['checklist','✓','Checklist']],coordinator:[['dashboard','◈','Dashboard'],['score','▦','Monthly Schedule'],['checklist','✓','Checklist'],['overdue','◷','Employee overdue']],admin:[['dashboard','◈','Dashboard'],['score','▦','Monthly Schedule'],['checklist','✓','Checklist'],['tasks','✚','Tasks'],['holidays','▦','Holidays'],['employees','♙','Employees'],['reports','▤','Reports'],['overdue','◷','Employee overdue'],['profile','⚙','Profile']]};
 
 // Dates are stored in ISO (yyyy-mm-dd) for safe comparisons and server calls,
 // and rendered as dd-mmm-yyyy consistently throughout the app.
@@ -886,7 +890,7 @@ async function completeSetup(){
 async function logout(){clearAppCache();try{await call('mpLogout',token)}catch(e){}try{localStorage.removeItem('mpTokenV3');sessionStorage.removeItem('mpTokenV3')}catch(e){}token='';me=null;show('auth');show('workspace',false);show('signout',false)}
 async function restoreLogin(){try{const {data:{session}}=await sb.auth.getSession();if(!session)return;const r=await loginResult();token=r.token;me=r.user;show('auth',false);show('workspace');show('signout');$('identity').textContent=me.name+' · '+me.role.toUpperCase();buildMenu();navigate('dashboard');setTimeout(()=>window.mpMaybeOfferPush?.(),350);if(me.role==='admin')await loadDoers();}catch(e){authNote(errorText(e),true)}}
 function buildMenu(){ $('navigation').innerHTML=menus[me.role].map(([key,ico,label])=>`<button class="nav" data-nav="${key}" onclick="navigate('${key}')"><span style="font-size:18px">${ico}</span>${label}</button>`).join('');show('holidayForm',me.role!=='employee');show('employeeFilterWrap',me.role==='admin')}
-function navigate(p){if(!menus[me.role].some(x=>x[0]===p))return;currentPage=p;pages.forEach(x=>{show(x,x===p);if(x===p){$(x).classList.remove('view');void $(x).offsetWidth;$(x).classList.add('view')}});document.querySelectorAll('[data-nav]').forEach(b=>b.classList.toggle('active',b.dataset.nav===p));$('pageTitle').textContent=menus[me.role].find(x=>x[0]===p)[2];$('pageSub').textContent=p==='dashboard'?'Current-month overview':'MP Checklist · '+me.role;note('');({dashboard:loadDashboard,holidays:loadHolidays,score:loadScore,profile:loadProfile,overdue:loadOverdue,employees:loadDoers,reports:()=>{},tasks:()=>{}}[p])()}
+function navigate(p){if(!menus[me.role].some(x=>x[0]===p))return;currentPage=p;pages.forEach(x=>{show(x,x===p);if(x===p){$(x).classList.remove('view');void $(x).offsetWidth;$(x).classList.add('view')}});document.querySelectorAll('[data-nav]').forEach(b=>b.classList.toggle('active',b.dataset.nav===p));$('pageTitle').textContent=menus[me.role].find(x=>x[0]===p)[2];$('pageSub').textContent=p==='dashboard'?'Current-month overview':'MP Checklist · '+me.role;note('');({dashboard:loadDashboard,holidays:loadHolidays,score:loadScore,checklist:loadMyChecklist,profile:loadProfile,overdue:loadOverdue,employees:loadDoers,reports:()=>{},tasks:()=>{}}[p])()}
 function refreshCurrent(){clearAppCache();navigate(currentPage)}function laterLoad(){clearTimeout(delay);delay=setTimeout(loadDashboard,240)}
 function mpDueText(t){const d=t.dueAt;if(!d)return 'Due 6:30 PM';try{return 'Due '+new Intl.DateTimeFormat('en-IN',{timeZone:'Asia/Kolkata',hour:'numeric',minute:'2-digit',hour12:true}).format(new Date(d));}catch(e){return 'Due 6:30 PM';}}
 function elem(html){const d=document.createElement('div');d.innerHTML=html.trim();return d.firstElementChild}
@@ -929,6 +933,49 @@ async function mpLoadEmployeeSeries(){
   mpEmployeeSeries=records||[];
   mpRenderEmployeeSeries();
  }catch(e){if(seq===mpSeriesRequest)$('cancelSeriesInfo').textContent='Unable to load tasks: '+errorText(e);}
+}
+const mpAdvancedFrequencyLabel={
+ daily:'Daily — multiple times',weekly:'Weekly — selected weekdays',
+ fortnightly:'Fortnightly — alternate active weeks',custom_weekly:'Custom weekly',
+ custom_fortnightly:'Custom fortnightly'
+};
+let myChecklistRows=[], myChecklistRequest=0;
+function myChecklistFrequency(item){
+ return (item.kind==='advanced'?mpAdvancedFrequencyLabel[item.frequency]:mpFrequencyLabel[item.frequency])
+   || item.frequency || 'Not specified';
+}
+async function loadMyChecklist(){
+ const request=++myChecklistRequest, results=$('myChecklistResults');
+ myChecklistRows=[];
+ results.textContent='Loading your checklist…';
+ const filter=$('myChecklistFrequency');
+ const search=$('myChecklistSearch');
+ filter.disabled=search.disabled=true;
+ try{
+  const rows=await sbCheck(sb.rpc('mp_my_checklist_series'));
+  if(request!==myChecklistRequest||currentPage!=='checklist')return;
+  myChecklistRows=rows;
+  const previous=filter.value;
+  const names=[...new Set(rows.map(myChecklistFrequency))].sort((a,b)=>a.localeCompare(b));
+  filter.replaceChildren(new Option('All frequencies',''),...names.map(name=>new Option(name,name)));
+  filter.value=names.includes(previous)?previous:'';
+  renderMyChecklist();
+ }catch(e){
+  if(request===myChecklistRequest&&currentPage==='checklist')results.textContent=errorText(e);
+ }finally{
+  if(request===myChecklistRequest)filter.disabled=search.disabled=false;
+ }
+}
+function renderMyChecklist(){
+ const term=$('myChecklistSearch').value.trim().toLowerCase(), frequency=$('myChecklistFrequency').value;
+ const found=myChecklistRows.filter(item=>item.task_name.toLowerCase().includes(term)&&
+   (!frequency||myChecklistFrequency(item)===frequency));
+ $('myChecklistResults').innerHTML=found.length
+  ? '<div class="tablewrap"><table><thead><tr><th>Task</th><th>Frequency</th></tr></thead><tbody>'+
+    found.map(item=>'<tr><td>'+htmlSafe(item.task_name)+'</td><td>'+htmlSafe(myChecklistFrequency(item))+
+      (item.rounds?'<br><small>'+htmlSafe(item.rounds)+' configured slots</small>':'')+'</td></tr>').join('')+
+    '</tbody></table></div>'
+  : '<div class="empty">No matching tasks.</div>';
 }
 function mpRenderEmployeeSeries(){
  const search=$('cancelSeriesFilter').value.trim().toLowerCase();
