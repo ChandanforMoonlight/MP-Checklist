@@ -650,7 +650,7 @@ header::before{animation:mpV17HeaderShine 8s ease-in-out infinite alternate!impo
 <div class="field"><label for="mpChangeEffective">Effective from</label><input id="mpChangeEffective" type="date" onchange="mpClearSchedulePreview()"></div>
 </div>
 <div id="mpChangeTimingWrap" class="hidden"><div id="mpChangeTimings"></div><button type="button" class="btn light small" onclick="mpAppendChangeTiming()">Add timing</button></div>
-<p id="mpChangeStatus" class="tiny muted" aria-live="polite"></p>
+<div id="mpChangeStatus" class="hidden" role="status" aria-live="polite" style="margin:12px 0;padding:12px;background:var(--cream);border:1px solid var(--line);border-radius:10px"></div>
 <div class="actions"><button type="button" class="btn light" id="mpChangePreview" onclick="mpSubmitScheduleChange(false)" disabled>Preview changes</button><button type="button" class="btn" id="mpChangeApply" onclick="mpSubmitScheduleChange(true)" disabled>Save schedule</button></div>
 </div>
 </section>
@@ -1992,8 +1992,18 @@ function mpClearSchedulePreview(){
  mpChangePreviewData=null;
  $('mpChangeApply').disabled=true;
  $('mpChangePreview').disabled=mpChangeBusy||!$('mpChangeSeries').value;
- $('mpChangeStatus').textContent='';
+ mpShowChangeStatus('');
 }
+function mpShowChangeStatus(message){
+ $('mpChangeStatus').textContent=message;
+ show('mpChangeStatus',Boolean(message));
+}
+document.addEventListener('input',event=>{
+ if(event.target.id==='mpChangeEffective')mpClearSchedulePreview();
+});
+document.addEventListener('change',event=>{
+ if(event.target.id==='mpChangeEffective')mpClearSchedulePreview();
+});
 async function mpLoadChangeSchedules(){
  const email=$('mpChangeEmployee').value, select=$('mpChangeSeries'), request=++mpChangeRequest;
  const previous=select.value;
@@ -2001,7 +2011,7 @@ async function mpLoadChangeSchedules(){
  select.replaceChildren(new Option('Choose task…',''));
  mpClearSchedulePreview();
  if(!email)return;
- $('mpChangeStatus').textContent='Loading recurring tasks…';
+ mpShowChangeStatus('Loading recurring tasks…');
  try{
   const list=await sbCheck(sb.rpc('mp_list_changeable_schedules',{p_email:email}));
   if(request!==mpChangeRequest)return;
@@ -2010,14 +2020,15 @@ async function mpLoadChangeSchedules(){
   if(list.some(item=>item.kind+':'+item.id===previous))select.value=previous;
   select.disabled=!list.length;
   mpSelectChangeSeries();
-  if(!list.length)$('mpChangeStatus').textContent='No active recurring series.';
- }catch(error){if(request===mpChangeRequest)$('mpChangeStatus').textContent=errorText(error);}
+  if(!list.length)mpShowChangeStatus('No active recurring series.');
+ }catch(error){if(request===mpChangeRequest)mpShowChangeStatus(errorText(error));}
 }
 function mpSelectChangeSeries(){
  const item=mpChangeList.find(row=>row.kind+':'+row.id===$('mpChangeSeries').value);
  const effective=$('mpChangeEffective');
  effective.min=indiaToday();
- effective.value=item&&item.start_date>effective.min?item.start_date:effective.min;
+ const initial=item&&item.start_date>effective.min?item.start_date:effective.min;
+ effective.value=effective.type==='date'?initial:displayDate(initial);
  effective.max=item?.end_date||'';
  if(item)$('mpChangeMode').value=item.mode;
  $('mpChangeTimings').replaceChildren();
@@ -2047,8 +2058,17 @@ function mpAppendChangeTiming(slot={}){
 async function mpSubmitScheduleChange(apply){
  if(mpChangeBusy||me?.role!=='admin')return;
  const [kind,seriesId]=$('mpChangeSeries').value.split(':');
- const mode=$('mpChangeMode').value, effective=$('mpChangeEffective').value;
- if(!seriesId||!effective)return;
+ if(!seriesId)return;
+ const mode=$('mpChangeMode').value;
+ let effective;
+ try{
+  effective=formDate('mpChangeEffective');
+  if(effective<indiaToday())throw Error('Effective date must be today or later.');
+ }catch(error){
+  mpClearSchedulePreview();
+  mpShowChangeStatus(errorText(error));
+  return;
+ }
  const slots=mpChangeSimple.has(mode)?null:[...$('mpChangeTimings').children].map(row=>{
   const time=row.querySelector('input').value;
   return mode==='daily'?{time}:{time,dow:Number(row.querySelector('select').value)};
@@ -2058,7 +2078,7 @@ async function mpSubmitScheduleChange(apply){
  if(apply&&key!==mpChangePreviewData)return;
  mpChangeBusy=true;
  $('mpChangePreview').disabled=$('mpChangeApply').disabled=true;
- const status=$('mpChangeStatus');
+ mpShowChangeStatus(apply?'Saving schedule…':'Preparing preview…');
  const fields=[...$('mpChangeSchedule').querySelectorAll('input,select,button')];
  const enabled=fields.filter(field=>!field.disabled);enabled.forEach(field=>field.disabled=true);
  let saved=false;
@@ -2069,10 +2089,12 @@ async function mpSubmitScheduleChange(apply){
    toast('Schedule saved. '+result.cancelled+' pending entries replaced, '+result.created+' new entries created.');
   }else{
    mpChangePreviewData=key;
-   status.textContent=mpChangeLabel(mode)+' from '+displayDate(effective)+'. '+result.pending+
-    ' pending entries will be cancelled. A new 60-day schedule will be generated, subject to the series end date and holidays.';
+   const weekdays=['','Mon','Tue','Wed','Thu','Fri','Sat'];
+   const timing=slots?.length?' Timings (IST): '+slots.map(slot=>[weekdays[slot.dow],slot.time].filter(Boolean).join(' ')).join(', ')+'.':'';
+   mpShowChangeStatus('Preview: '+mpChangeLabel(mode)+' from '+displayDate(effective)+'. '+result.pending+
+    ' pending entries will be cancelled. A new 60-day schedule will be generated, subject to the series end date and holidays.'+timing);
   }
- }catch(error){mpChangePreviewData=null;status.textContent=errorText(error);}
+ }catch(error){mpChangePreviewData=null;mpShowChangeStatus(errorText(error));}
  finally{
   mpChangeBusy=false;enabled.forEach(field=>field.disabled=false);
   $('mpChangePreview').disabled=!$('mpChangeSeries').value;
