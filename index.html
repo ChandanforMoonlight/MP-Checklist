@@ -648,24 +648,58 @@ header::before{animation:mpV17HeaderShine 8s ease-in-out infinite alternate!impo
 <div class="panel" id="fmsPendingTasks"><div class="rowbetween"><div><h2 id="mpTaskSectionTitle">Pending Tasks</h2><p class="muted tiny" id="mpTaskSectionSub">Today first, then older tasks by date</p></div><span class="mp-today-chip" id="mpTodayDateChip"></span></div>
 
 <div class="filters"><div class="field"><label>Search</label><input id="taskSearch" placeholder="Find a task or department" oninput="laterLoad()"></div><div class="field"><label>Frequency</label><select id="taskFrequencyFilter" onchange="loadDashboard()" aria-label="Filter tasks by frequency"><option value="">All frequencies</option><option value="D">Daily</option><option value="W">Weekly</option><option value="F">Fortnightly</option><option value="CW">Custom Weekly</option><option value="CF">Custom Fortnightly</option><option value="M">Monthly</option><option value="Q">Quarterly</option><option value="H">Half-Yearly</option><option value="Y">Yearly</option></select></div><div class="field hidden" id="employeeFilterWrap"><label>Employee</label><select id="employeeFilter" onchange="loadDashboard()"><option value="">My tasks</option></select></div></div><div id="taskItems"></div><p id="taskLimit" class="tiny muted"></p></div></section>
+<style>
+#fmsManage .fms-workspace{display:grid;grid-template-columns:minmax(0,1.12fr) minmax(0,1fr);gap:16px;align-items:start}
+#fmsManage .fms-toolbar{display:flex;flex-wrap:wrap;align-items:end;gap:12px;margin:14px 0}
+#fmsManage .fms-toolbar label{flex:1 1 180px;display:grid;gap:5px}
+#fmsManage .fms-stats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px}
+#fmsManage .fms-stat{padding:14px;background:white;border:1px solid var(--line);border-top:3px solid #8c2249;border-radius:14px;color:#361927}
+#fmsManage .fms-stat strong{display:block;font-size:1.5rem;margin-top:4px}
+#fmsManage .fms-records{display:grid;gap:8px;max-height:420px;overflow:auto;padding:4px}
+#fmsManage .fms-record{width:100%;text-align:left;padding:14px;border:1px solid var(--line);border-radius:14px;background:#fff;color:#361927}
+#fmsManage .fms-record[aria-pressed="true"]{border-color:#811239;box-shadow:inset 3px 0 #811239;background:#fff7fa}
+#fmsManage .fms-record strong,#fmsManage .fms-record small{display:block}
+#fmsManage .fms-record strong{margin:6px 0}
+#fmsManage progress{width:100%;height:7px;accent-color:#8c2249;display:block;margin:8px 0}
+#fmsManage .fms-detail{min-width:0}
+#fmsManage .fms-detail-heading{margin:0 0 14px;overflow-wrap:anywhere}
+#fmsManage .fms-timeline{border-left:2px solid #ead5df;margin-left:8px;padding-left:15px}
+#fmsManage .fms-timeline article{position:relative;background:transparent;border:none;padding:8px 0 14px}
+#fmsManage .fms-timeline article:before{content:'';position:absolute;left:-22px;top:13px;width:12px;height:12px;border:2px solid white;border-radius:50%;background:#ae9ba5}
+#fmsManage .fms-timeline .fms-done:before{background:#308365}
+#fmsManage .fms-timeline .fms-active:before{background:#8c2249}
+#fmsManage .fms-assigned-title{margin-top:16px}
+@media(max-width:760px){#fmsManage .fms-workspace{grid-template-columns:1fr}#fmsManage .fms-stats{grid-template-columns:repeat(2,minmax(0,1fr))}}
+</style>
 <section id="fmsManage" class="view hidden">
-<div class="panel">
-<form id="linkedFmsLinkForm" class="hidden">
+<form id="linkedFmsLinkForm" class="panel hidden">
   <label class="fms-input">Google Sheet link<input id="linkedFmsUrl" type="url" placeholder="https://docs.google.com/spreadsheets/…" required></label>
   <button type="submit" class="btn small">Link FMS</button>
 </form>
-<div class="fms-filter">
+<div class="fms-stats" id="linkedFmsStats">
+  <div class="fms-stat">Open records<strong id="linkedFmsOpen">—</strong></div>
+  <div class="fms-stat">Pending steps<strong id="linkedFmsPending">—</strong></div>
+  <div class="fms-stat">Overdue steps<strong id="linkedFmsOverdue">—</strong></div>
+  <div class="fms-stat">Completed records<strong id="linkedFmsCompleted">—</strong></div>
+</div>
+<div class="fms-toolbar">
   <label id="linkedFmsEmployeeWrap" class="hidden">Employee<select id="linkedFmsEmployee" onchange="refreshLinkedFms()"></select></label>
   <label>Workflow<select id="linkedFmsWorkflow" onchange="renderLinkedFms()"></select></label>
-  <label>Record<select id="linkedFmsRecord" onchange="renderLinkedFmsSteps()"></select></label>
+  <button type="button" class="btn light small" onclick="refreshLinkedFms()">Refresh from Sheets</button>
 </div>
-<div class="actions"><button type="button" class="btn light small" onclick="refreshLinkedFms()">Refresh from Sheets</button></div>
-<div class="fms-kpi">Pending FMS steps <strong id="linkedFmsPending">—</strong></div>
 <p id="linkedFmsMessage" role="status"></p>
-<div class="fms-columns">
-  <section><h3>Pending and upcoming steps</h3><div class="fms-scroll" id="linkedFmsSteps" tabindex="0"></div></section>
-  <section><h3>Full FMS flow</h3><div class="fms-scroll" id="linkedFmsFlow" tabindex="0"></div></section>
-</div>
+<div class="fms-workspace">
+  <section>
+    <label class="fms-input">Search records<input id="linkedFmsSearch" type="search" placeholder="Name or record ID" oninput="renderLinkedFms()"></label>
+    <div id="linkedFmsRecords" class="fms-records" aria-label="FMS records"></div>
+    <h3 class="fms-assigned-title">Your assigned steps</h3>
+    <div class="fms-scroll" id="linkedFmsSteps" tabindex="0"></div>
+  </section>
+  <section class="panel fms-detail">
+    <div id="linkedFmsDetails" class="fms-detail-heading"></div>
+    <h3>Full FMS flow</h3>
+    <div class="fms-scroll fms-timeline" id="linkedFmsFlow" tabindex="0"></div>
+  </section>
 </div>
 </section>
 <section id="tasks" class="view hidden"><div class="panel"><h2>Create & assign task</h2><p class="muted tiny">Set up standard or advanced schedules. Every scheduled round gets a separate deadline and Done button.</p><div class="field"><label>Task description</label><textarea id="taskDescription" rows="3" placeholder="Enter task"></textarea></div><div class="formgrid"><div class="field"><label>Employee</label><select id="taskOwner"></select></div><div class="field"><label>Frequency</label><select id="taskFrequency"><option value="D">Daily</option><option value="W">Weekly</option><option value="F">Fortnightly (14 days)</option><option value="M">Monthly</option><option value="Q">Quarterly</option><option value="H">Half yearly</option><option value="Y">Yearly</option><option value="E1st" disabled>1st weekday</option><option value="E2nd" disabled>2nd weekday</option><option value="E3rd" disabled>3rd weekday</option><option value="E4th" disabled>4th weekday</option><option value="ELast" disabled>Last weekday</option></select></div><div class="field"><label>First planned date</label><input id="taskStart" type="date"></div></div><div class="mp-advanced-builder"><div class="field"><label for="mpScheduleType">Schedule type</label><select id="mpScheduleType" onchange="mpSetAdvancedMode()"><option value="standard">Standard recurrence (existing)</option><option value="daily">Daily — multiple times</option><option value="weekly">Weekly — selected weekdays</option><option value="fortnightly">Fortnightly — alternate active weeks</option><option value="custom_weekly">Custom weekly — different times per day</option><option value="custom_fortnightly">Custom fortnightly — alternate weeks, different times</option></select></div>
@@ -2159,6 +2193,7 @@ function fmsOptions(select,items,placeholder,label='name',selected='') {
 const LINKED_FMS_ENDPOINT = 'https://script.google.com/macros/s/AKfycbxcA2owdb6wyFPd2K9Y-sAV8SGEW-Ko7EQGJ7IXklCmkSg6iPWBftv5X-vCFuXSUI-Y/exec';
 let linkedFmsRequest=0;
 let linkedFmsData=[];
+let linkedFmsRecordId='';
 
 async function linkedFmsCall(action,values) {
   if (!LINKED_FMS_ENDPOINT) throw new Error('The Sheet FMS connection has not been configured.');
@@ -2207,7 +2242,9 @@ async function refreshLinkedFms() {
   message.textContent='Reading Google Sheets…';
   $('linkedFmsSteps').replaceChildren();
   $('linkedFmsFlow').replaceChildren();
-  $('linkedFmsPending').textContent='—';
+  $('linkedFmsDetails').replaceChildren();
+  $('linkedFmsRecords').replaceChildren();
+  for (const stat of ['Open','Pending','Overdue','Completed']) $('linkedFms'+stat).textContent='—';
   try {
     const result=await linkedFmsCall('list',{employee});
     if (!stillCurrent()) return;
@@ -2217,7 +2254,7 @@ async function refreshLinkedFms() {
     const select=$('linkedFmsWorkflow');
     fmsOptions(select,linkedFmsData.map(flow=>({...flow,id:flow.key})),'Select FMS','name',select.value||linkedFmsData[0]?.key);
     if (!select.value && linkedFmsData.length) select.value=linkedFmsData[0].key;
-    $('linkedFmsPending').textContent=linkedFmsData.flatMap(flow=>flow.records.flatMap(record=>record.steps)).filter(step=>step.ready).length;
+
     message.textContent=[linkedFmsData.length?'':'No linked FMS is assigned to this employee.',...(result.errors||[])].filter(Boolean).join(' · ');
     renderLinkedFms();
   } catch(error) {
@@ -2227,21 +2264,63 @@ async function refreshLinkedFms() {
 
 function renderLinkedFms() {
   const flow=linkedFmsData.find(flow=>flow.key===$('linkedFmsWorkflow').value);
-  const select=$('linkedFmsRecord');
-  const items=(flow?.records||[]).map(record=>({...record,name:record.id+' · '+record.label}));
-  const selected=items.some(record=>record.id===select.value)?select.value:items[0]?.id;
-  fmsOptions(select,items,'Select record','name',selected);
-  renderLinkedFmsSteps();
+  const records=flow?.records||[];
+  const steps=records.flatMap(record=>record.steps);
+  const complete=step=>step.done||step.status==='Skipped';
+  const completed=records.filter(record=>(record.flow||record.steps).every(complete)).length;
+  $('linkedFmsOpen').textContent=records.length-completed;
+  $('linkedFmsPending').textContent=steps.filter(step=>step.ready).length;
+  $('linkedFmsOverdue').textContent=steps.filter(step=>step.status==='Overdue').length;
+  $('linkedFmsCompleted').textContent=completed;
+  const query=$('linkedFmsSearch').value.trim().toLowerCase();
+  const visible=records.filter(record=>(record.id+' '+record.label).toLowerCase().includes(query));
+  const selected=visible.find(record=>record.id===linkedFmsRecordId)||visible[0];
+  linkedFmsRecordId=selected?.id||'';
+  const list=$('linkedFmsRecords');
+  list.replaceChildren();
+  if (!visible.length) list.textContent='No matching records.';
+  for (const record of visible) {
+    const timeline=record.flow||record.steps;
+    const count=timeline.filter(complete).length;
+    const card=document.createElement('button');
+    card.type='button';
+    card.className='fms-record';
+    card.setAttribute('aria-pressed',String(record===selected));
+    const identity=document.createElement('small');
+    identity.textContent=record.id+' · '+flow.name;
+    const name=document.createElement('strong');
+    name.textContent=record.label||record.id;
+    const progress=document.createElement('progress');
+    progress.max=timeline.length||1;
+    progress.value=count;
+    progress.setAttribute('aria-label','Workflow progress');
+    const status=document.createElement('small');
+    status.textContent=count+'/'+timeline.length+' steps resolved';
+    card.append(identity,name,progress,status);
+    card.onclick=()=>{
+      linkedFmsRecordId=record.id;
+      for (const item of list.children) item.setAttribute('aria-pressed',String(item===card));
+      renderLinkedFmsSteps(flow,record);
+    };
+    list.append(card);
+  }
+  renderLinkedFmsSteps(flow,selected);
 }
 
-function renderLinkedFmsSteps() {
-  const flow=linkedFmsData.find(flow=>flow.key===$('linkedFmsWorkflow').value);
-  const record=flow?.records.find(record=>record.id===$('linkedFmsRecord').value);
+function renderLinkedFmsSteps(flow,record) {
   const container=$('linkedFmsSteps');
   container.replaceChildren();
   const overview=$('linkedFmsFlow');
   overview.replaceChildren();
+  const details=$('linkedFmsDetails');
+  details.replaceChildren();
   if (!record) return;
+  const heading=document.createElement('h2');
+  heading.textContent=record.label||record.id;
+  const identity=document.createElement('p');
+  identity.className='muted tiny';
+  identity.textContent=record.id+' · '+flow.name;
+  details.append(heading,identity);
   const date=value=>fmsDateTime.format(new Date(value))+' IST';
   const pending=record.steps.filter(step=>!step.done && step.status!=='Skipped');
   if (!pending.length) container.textContent='No pending or upcoming steps for this record.';
@@ -2252,6 +2331,8 @@ function renderLinkedFmsSteps() {
     const color=step.score===100?'timely':step.score===50?'late':step.status==='Overdue'?'overdue':step.ready?'ready':'waiting';
     const card=document.createElement('article');
     card.className='fms-step fms-'+color;
+    if (step.done) card.classList.add('fms-done');
+    else if (step.ready) card.classList.add('fms-active');
     const title=document.createElement('h3');
     title.textContent='Step '+step.number+' · '+step.name;
     card.append(title);
