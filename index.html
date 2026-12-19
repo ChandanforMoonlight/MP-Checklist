@@ -2229,6 +2229,8 @@ const LINKED_FMS_ENDPOINT = 'https://script.google.com/macros/s/AKfycbxcA2owdb6w
 let linkedFmsRequest=0;
 let linkedFmsData=[];
 let linkedFmsRecordId='';
+let linkedFmsViewKey='';
+const linkedFmsSaving=new Map();
 
 async function linkedFmsCall(action,values) {
   if (!LINKED_FMS_ENDPOINT) throw new Error('The Sheet FMS connection has not been configured.');
@@ -2250,7 +2252,6 @@ async function linkedFmsCall(action,values) {
 function openLinkedFms() {
   show('linkedFmsLinkSettings',me.role==='admin');
   $('linkedFmsLinkSettings').open=false;
-  $('linkedFmsEmployee').value='';
   refreshLinkedFms();
 }
 
@@ -2274,19 +2275,26 @@ async function refreshLinkedFms() {
   const version=++linkedFmsRequest;
   const session=token;
   const employee=$('linkedFmsEmployee').value;
+  const viewKey=JSON.stringify([session,employee]);
+  const keepView=linkedFmsViewKey===viewKey;
   const message=$('linkedFmsMessage');
   const stillCurrent=()=>version===linkedFmsRequest && session===token && currentPage==='fmsManage';
-  message.textContent='Reading Google Sheets…';
-  $('linkedFmsSteps').replaceChildren();
-  $('linkedFmsFlow').replaceChildren();
-  $('linkedFmsDetails').replaceChildren();
+  message.textContent=keepView?'Checking for updates…':'Reading Google Sheets…';
   const recordSelect=$('linkedFmsRecord');
-  recordSelect.replaceChildren(new Option('Loading records…',''));
-  recordSelect.disabled=true;
-  for (const stat of ['Open','Pending','Overdue','Completed']) $('linkedFms'+stat).textContent='—';
+  if (!keepView) {
+    linkedFmsViewKey='';
+    linkedFmsData=[];
+    $('linkedFmsSteps').replaceChildren();
+    $('linkedFmsFlow').replaceChildren();
+    $('linkedFmsDetails').replaceChildren();
+    recordSelect.replaceChildren(new Option('Loading records…',''));
+    recordSelect.disabled=true;
+    for (const stat of ['Open','Pending','Overdue','Completed']) $('linkedFms'+stat).textContent='—';
+  }
   try {
     const result=await linkedFmsCall('list',{employee});
     if (!stillCurrent()) return;
+    linkedFmsViewKey=viewKey;
     linkedFmsData=result.workflows;
     show('linkedFmsEmployeeWrap',['admin','coordinator'].includes(me.role));
     fmsOptions($('linkedFmsEmployee'),result.owners.map(email=>({id:email,name:email})),'My steps','name',employee);
@@ -2299,7 +2307,7 @@ async function refreshLinkedFms() {
   } catch(error) {
     if (stillCurrent()) {
       message.textContent=errorText(error);
-      recordSelect.replaceChildren(new Option('Records unavailable',''));
+      if (!keepView) recordSelect.replaceChildren(new Option('Records unavailable',''));
     }
   }
 }
@@ -2373,15 +2381,34 @@ function renderLinkedFmsSteps(flow,record) {
       const button=document.createElement('button');
       button.type='button';
       button.className='btn small';
-      button.textContent='Mark done';
+      const session=token;
+      const saveKey=JSON.stringify([session,flow.key,record.id,step.number]);
+      button.disabled=linkedFmsSaving.has(saveKey);
+      button.textContent=button.disabled?'Saving…':'Mark done';
       button.onclick=async()=>{
+        if (linkedFmsSaving.has(saveKey)) return;
+        linkedFmsSaving.set(saveKey,true);
         button.disabled=true;
+        button.textContent='Saving…';
         try {
           await linkedFmsCall('complete',{workflow:flow.key,record:record.id,step:step.number});
-          await refreshLinkedFms();
+          if (session!==token) return;
+          const saved=linkedFmsData.find(item=>item.key===flow.key)?.records.find(item=>item.id===record.id);
+          for (const item of [...(saved?.steps||[]),...(saved?.flow||[])]) {
+            if (item.number===step.number) Object.assign(item,{done:true,ready:false,canComplete:false,status:'Completed'});
+          }
+          if (currentPage==='fmsManage') {
+            renderLinkedFms();
+            await refreshLinkedFms();
+          }
         } catch(error) {
-          $('linkedFmsMessage').textContent=errorText(error);
-          button.disabled=false;
+          if (session===token && currentPage==='fmsManage') {
+            linkedFmsSaving.delete(saveKey);
+            renderLinkedFms();
+            $('linkedFmsMessage').textContent=errorText(error);
+          }
+        } finally {
+          linkedFmsSaving.delete(saveKey);
         }
       };
       card.append(button);
