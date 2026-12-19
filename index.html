@@ -648,6 +648,8 @@ header::before{animation:mpV17HeaderShine 8s ease-in-out infinite alternate!impo
 <div class="fms-tabs" role="group" aria-label="Dashboard view">
 <button type="button" class="btn light" id="fmsPendingTab" aria-pressed="true" onclick="fmsToggle(false)">Pending Tasks</button>
 <button type="button" class="btn light" id="fmsTab" aria-pressed="false" onclick="fmsToggle(true)">FMS</button>
+<button type="button" class="btn light" id="linkedFmsTab" aria-pressed="false" onclick="openLinkedFms()">Sheet FMS</button>
+
 </div>
 <div id="fmsDashboard" class="panel hidden"><h2>FMS</h2>
 <div class="fms-kpi">Pending FMS steps <strong id="fmsPendingCount" aria-live="polite">—</strong></div>
@@ -659,7 +661,19 @@ header::before{animation:mpV17HeaderShine 8s ease-in-out infinite alternate!impo
 <div class="fms-columns">
 <section><h3>Assigned steps</h3><div class="fms-scroll" id="fmsAssigned" tabindex="0" aria-label="Assigned steps"></div></section>
 <section><h3>Full FMS flow</h3><div class="fms-scroll" id="fmsFlow" tabindex="0" aria-label="Full FMS flow"></div></section>
-</div></div><div class="panel" id="fmsPendingTasks"><div class="rowbetween"><div><h2 id="mpTaskSectionTitle">Pending Tasks</h2><p class="muted tiny" id="mpTaskSectionSub">Today first, then older tasks by date</p></div><span class="mp-today-chip" id="mpTodayDateChip"></span></div>
+</div></div><section class="panel hidden" id="linkedFmsPanel">
+<h2>Sheet FMS</h2>
+<div class="fms-filter">
+  <label id="linkedFmsEmployeeWrap" class="hidden">Employee<select id="linkedFmsEmployee" onchange="refreshLinkedFms()"></select></label>
+  <label>Workflow<select id="linkedFmsWorkflow" onchange="renderLinkedFms()"></select></label>
+  <label>Record<select id="linkedFmsRecord" onchange="renderLinkedFmsSteps()"></select></label>
+</div>
+<div class="actions"><button type="button" class="btn light small" onclick="refreshLinkedFms()">Refresh from Sheets</button></div>
+<div class="fms-kpi">Pending FMS steps <strong id="linkedFmsPending">—</strong></div>
+<p id="linkedFmsMessage" role="status"></p>
+<div class="fms-scroll" id="linkedFmsSteps" tabindex="0" aria-label="Assigned Sheet FMS steps"></div>
+</section>
+<div class="panel" id="fmsPendingTasks"><div class="rowbetween"><div><h2 id="mpTaskSectionTitle">Pending Tasks</h2><p class="muted tiny" id="mpTaskSectionSub">Today first, then older tasks by date</p></div><span class="mp-today-chip" id="mpTodayDateChip"></span></div>
 
 <div class="filters"><div class="field"><label>Search</label><input id="taskSearch" placeholder="Find a task or department" oninput="laterLoad()"></div><div class="field"><label>Frequency</label><select id="taskFrequencyFilter" onchange="loadDashboard()" aria-label="Filter tasks by frequency"><option value="">All frequencies</option><option value="D">Daily</option><option value="W">Weekly</option><option value="F">Fortnightly</option><option value="CW">Custom Weekly</option><option value="CF">Custom Fortnightly</option><option value="M">Monthly</option><option value="Q">Quarterly</option><option value="H">Half-Yearly</option><option value="Y">Yearly</option></select></div><div class="field hidden" id="employeeFilterWrap"><label>Employee</label><select id="employeeFilter" onchange="loadDashboard()"><option value="">My tasks</option></select></div></div><div id="taskItems"></div><p id="taskLimit" class="tiny muted"></p></div></section>
 <section id="fmsManage" class="view hidden"><div class="fms-columns">
@@ -2172,6 +2186,10 @@ function fmsOptions(select, items, placeholder, label='name', selected='') {
 }
 
 function fmsToggle(open) {
+  show('linkedFmsPanel',false);
+  $('linkedFmsTab').setAttribute('aria-pressed','false');
+  ++linkedFmsRequest;
+
   show('fmsDashboard',open);
   show('fmsPendingTasks',!open);
   $('fmsTab').setAttribute('aria-pressed',String(open));
@@ -2390,6 +2408,118 @@ $('fmsStartForm').onsubmit=async event=>{
   } catch(error) {note(errorText(error),true);}
   finally {button.disabled=false;}
 };
+
+</script>
+<script>
+// Paste the deployed LinkedFms Apps Script Web App URL here before publishing.
+const LINKED_FMS_ENDPOINT = 'https://script.google.com/macros/s/AKfycbxcA2owdb6wyFPd2K9Y-sAV8SGEW-Ko7EQGJ7IXklCmkSg6iPWBftv5X-vCFuXSUI-Y/exec';
+let linkedFmsRequest=0;
+let linkedFmsData=[];
+
+async function linkedFmsCall(action,values) {
+  if (!LINKED_FMS_ENDPOINT) throw new Error('The Sheet FMS connection has not been configured.');
+  const endpoint=new URL(LINKED_FMS_ENDPOINT);
+  if (endpoint.origin!=='https://script.google.com'||!/^\/macros\/s\/[\w-]+\/exec$/.test(endpoint.pathname)) {
+    throw new Error('Invalid Sheet FMS deployment URL.');
+  }
+  const {data:{session}}=await sb.auth.getSession();
+  if (!session) throw new Error('Sign in again to access Sheet FMS.');
+  const response=await fetch(endpoint.href,{
+    method:'POST',headers:{'Content-Type':'text/plain;charset=UTF-8'},
+    body:JSON.stringify({action,...values,token:session.access_token}),credentials:'omit'
+  });
+  const result=await response.json();
+  if (!response.ok||!result.ok) throw new Error(result.error||'Could not sync Sheet FMS.');
+  return result;
+}
+
+function openLinkedFms() {
+  fmsToggle(false);
+  show('fmsPendingTasks',false);
+  show('linkedFmsPanel',true);
+  $('fmsPendingTab').setAttribute('aria-pressed','false');
+  $('linkedFmsTab').setAttribute('aria-pressed','true');
+  refreshLinkedFms();
+}
+
+async function refreshLinkedFms() {
+  const version=++linkedFmsRequest;
+  const session=token;
+  const employee=$('linkedFmsEmployee').value;
+  const message=$('linkedFmsMessage');
+  const stillCurrent=()=>version===linkedFmsRequest && session===token && currentPage==='dashboard';
+  message.textContent='Reading Google Sheets…';
+  $('linkedFmsSteps').replaceChildren();
+  $('linkedFmsPending').textContent='—';
+  try {
+    const result=await linkedFmsCall('list',{employee});
+    if (!stillCurrent()) return;
+    linkedFmsData=result.workflows;
+    show('linkedFmsEmployeeWrap',fmsCanManage());
+    fmsOptions($('linkedFmsEmployee'),result.owners.map(email=>({id:email,name:email})),'My steps','name',employee);
+    const select=$('linkedFmsWorkflow');
+    fmsOptions(select,linkedFmsData.map(flow=>({...flow,id:flow.key})),'Select FMS','name',select.value||linkedFmsData[0]?.key);
+    if (!select.value && linkedFmsData.length) select.value=linkedFmsData[0].key;
+    $('linkedFmsPending').textContent=linkedFmsData.flatMap(flow=>flow.records.flatMap(record=>record.steps)).filter(step=>step.ready).length;
+    message.textContent=linkedFmsData.length?'':'No linked FMS is assigned to this employee.';
+    renderLinkedFms();
+  } catch(error) {
+    if (stillCurrent()) message.textContent=errorText(error);
+  }
+}
+
+function renderLinkedFms() {
+  const flow=linkedFmsData.find(flow=>flow.key===$('linkedFmsWorkflow').value);
+  const select=$('linkedFmsRecord');
+  const items=(flow?.records||[]).map(record=>({...record,name:record.id+' · '+record.label}));
+  const selected=items.some(record=>record.id===select.value)?select.value:items[0]?.id;
+  fmsOptions(select,items,'Select record','name',selected);
+  renderLinkedFmsSteps();
+}
+
+function renderLinkedFmsSteps() {
+  const flow=linkedFmsData.find(flow=>flow.key===$('linkedFmsWorkflow').value);
+  const record=flow?.records.find(record=>record.id===$('linkedFmsRecord').value);
+  const container=$('linkedFmsSteps');
+  container.replaceChildren();
+  if (!record) return;
+  const date=value=>fmsDateTime.format(new Date(value))+' IST';
+  for (const step of record.steps) {
+    const color=step.score===100?'timely':step.score===50?'late':step.status==='Overdue'?'overdue':step.ready?'ready':'waiting';
+    const card=document.createElement('article');
+    card.className='fms-step fms-'+color;
+    const title=document.createElement('h3');
+    title.textContent='Step '+step.number+' · '+step.name;
+    card.append(title);
+    const details=[step.status];
+    if (step.planned) details.push('Deadline '+date(step.planned));
+    if (step.actual) details.push('Done '+date(step.actual));
+    if (step.score!==null) details.push(step.score+'/100');
+    for (const detail of details) {
+      const line=document.createElement('p');
+      line.textContent=detail;
+      card.append(line);
+    }
+    if (step.canComplete) {
+      const button=document.createElement('button');
+      button.type='button';
+      button.className='btn small';
+      button.textContent='Mark done';
+      button.onclick=async()=>{
+        button.disabled=true;
+        try {
+          await linkedFmsCall('complete',{workflow:flow.key,record:record.id,step:step.number});
+          await refreshLinkedFms();
+        } catch(error) {
+          $('linkedFmsMessage').textContent=errorText(error);
+          button.disabled=false;
+        }
+      };
+      card.append(button);
+    }
+    container.append(card);
+  }
+}
 
 </script>
 </body></html>
