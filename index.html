@@ -670,27 +670,56 @@ header::before{animation:mpV17HeaderShine 8s ease-in-out infinite alternate!impo
 #fmsManage .fms-timeline .fms-active:before{background:#8c2249}
 #fmsManage .fms-assigned-title{margin-top:16px}
 @media(max-width:760px){#fmsManage .fms-workspace{grid-template-columns:1fr}#fmsManage .fms-stats{grid-template-columns:repeat(2,minmax(0,1fr))}}
+#fmsManage .fms-controls{margin:0 0 18px;padding:16px 20px}
+#fmsManage .fms-toolbar{margin:0;gap:14px}
+#fmsManage .fms-toolbar .field{margin:0;min-width:0}
+#fmsManage .field{margin-bottom:0}
+#fmsManage .field label{font-size:12px;font-weight:700;margin-bottom:6px}
+#fmsManage .field input,#fmsManage .field select{width:100%;min-height:44px;padding:10px 12px;font:inherit}
+#fmsManage .fms-actions{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+#fmsManage .fms-link-settings{margin-top:12px}
+#fmsManage .fms-link-settings summary{cursor:pointer;color:var(--wine);font-weight:700;width:fit-content}
+#fmsManage .fms-link-settings form{display:flex;align-items:end;gap:10px;margin-top:8px;flex-wrap:wrap}
+#fmsManage .fms-link-settings .field{flex:1 1 260px}
+#fmsManage .fms-stats{margin-bottom:18px}
+#fmsManage .fms-stat{background:linear-gradient(135deg,#fff,#fff6fa);box-shadow:0 6px 20px #690e2610}
+#fmsManage .fms-record{overflow-wrap:anywhere;transition:background .2s,border-color .2s,box-shadow .2s}
+#fmsManage .fms-record:hover,#fmsManage .fms-record:focus-visible{border-color:#a4446a;box-shadow:0 4px 12px #810e361c}
+#fmsManage .fms-records{margin:10px -4px 0}
+#fmsManage .fms-detail,#fmsManage .fms-list-panel{padding:20px;margin:0}
+#fmsManage .fms-timeline{padding-left:20px;margin-top:12px}
+#fmsManage .fms-timeline article:before{left:-27px}
+#fmsManage .fms-timeline article{margin-bottom:5px}
+#fmsManage .fms-assigned-title{padding-top:14px;border-top:1px solid var(--line)}
+#fmsManage .fms-workspace,#fmsManage .fms-stats,#fmsManage .fms-detail-heading{animation:fms-enter .34s ease-out both}
+@keyframes fms-enter{from{opacity:0;transform:translateY(7px)}to{opacity:1;transform:translateY(0)}}
+@media(prefers-reduced-motion:reduce){#fmsManage *{animation:none!important;transition:none!important}}
 </style>
 <section id="fmsManage" class="view hidden">
-<form id="linkedFmsLinkForm" class="panel hidden">
-  <label class="fms-input">Google Sheet link<input id="linkedFmsUrl" type="url" placeholder="https://docs.google.com/spreadsheets/…" required></label>
-  <button type="submit" class="btn small">Link FMS</button>
-</form>
+<div class="panel fms-controls">
+  <div class="fms-toolbar">
+    <div id="linkedFmsEmployeeWrap" class="field hidden"><label for="linkedFmsEmployee">Employee</label><select id="linkedFmsEmployee" onchange="refreshLinkedFms()"></select></div>
+    <div class="field"><label for="linkedFmsWorkflow">Workflow</label><select id="linkedFmsWorkflow" onchange="renderLinkedFms()"></select></div>
+    <div class="fms-actions"><button type="button" class="btn light small" onclick="refreshLinkedFms()">↻ Refresh from Sheets</button></div>
+  </div>
+  <details id="linkedFmsLinkSettings" class="fms-link-settings hidden">
+    <summary>Link a Google Sheet</summary>
+    <form id="linkedFmsLinkForm">
+      <div class="field"><label for="linkedFmsUrl">Google Sheet link</label><input id="linkedFmsUrl" type="url" placeholder="https://docs.google.com/spreadsheets/…" required></div>
+      <button type="submit" class="btn small">Link FMS</button>
+    </form>
+  </details>
+</div>
 <div class="fms-stats" id="linkedFmsStats">
   <div class="fms-stat">Open records<strong id="linkedFmsOpen">—</strong></div>
   <div class="fms-stat">Pending steps<strong id="linkedFmsPending">—</strong></div>
   <div class="fms-stat">Overdue steps<strong id="linkedFmsOverdue">—</strong></div>
   <div class="fms-stat">Completed records<strong id="linkedFmsCompleted">—</strong></div>
 </div>
-<div class="fms-toolbar">
-  <label id="linkedFmsEmployeeWrap" class="hidden">Employee<select id="linkedFmsEmployee" onchange="refreshLinkedFms()"></select></label>
-  <label>Workflow<select id="linkedFmsWorkflow" onchange="renderLinkedFms()"></select></label>
-  <button type="button" class="btn light small" onclick="refreshLinkedFms()">Refresh from Sheets</button>
-</div>
 <p id="linkedFmsMessage" role="status"></p>
 <div class="fms-workspace">
-  <section>
-    <label class="fms-input">Search records<input id="linkedFmsSearch" type="search" placeholder="Name or record ID" oninput="renderLinkedFms()"></label>
+  <section class="panel fms-list-panel">
+    <div class="field"><label for="linkedFmsSearch">Search records</label><input id="linkedFmsSearch" type="search" placeholder="Name or record ID" oninput="renderLinkedFms()"></div>
     <div id="linkedFmsRecords" class="fms-records" aria-label="FMS records"></div>
     <h3 class="fms-assigned-title">Your assigned steps</h3>
     <div class="fms-scroll" id="linkedFmsSteps" tabindex="0"></div>
@@ -2213,7 +2242,8 @@ async function linkedFmsCall(action,values) {
 }
 
 function openLinkedFms() {
-  show('linkedFmsLinkForm',me.role==='admin');
+  show('linkedFmsLinkSettings',me.role==='admin');
+  $('linkedFmsLinkSettings').open=false;
   $('linkedFmsEmployee').value='';
   refreshLinkedFms();
 }
@@ -2225,6 +2255,7 @@ $('linkedFmsLinkForm').onsubmit=async event=>{
   try {
     await linkedFmsCall('link',{url:$('linkedFmsUrl').value});
     $('linkedFmsUrl').value='';
+    $('linkedFmsLinkSettings').open=false;
     await refreshLinkedFms();
   } catch (error) {
     $('linkedFmsMessage').textContent=errorText(error);
