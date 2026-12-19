@@ -654,14 +654,7 @@ header::before{animation:mpV17HeaderShine 8s ease-in-out infinite alternate!impo
 #fmsManage .fms-toolbar label{flex:1 1 180px;display:grid;gap:5px}
 #fmsManage .fms-stats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px}
 #fmsManage .fms-stat{padding:14px;background:white;border:1px solid var(--line);border-top:3px solid #8c2249;border-radius:14px;color:#361927}
-#fmsManage .fms-stat strong{display:block;font-size:1.5rem;margin-top:4px}
-#fmsManage .fms-records{display:grid;gap:8px;max-height:420px;overflow:auto;padding:4px}
-#fmsManage .fms-record{width:100%;text-align:left;padding:14px;border:1px solid var(--line);border-radius:14px;background:#fff;color:#361927}
-#fmsManage .fms-record[aria-pressed="true"]{border-color:#811239;box-shadow:inset 3px 0 #811239;background:#fff7fa}
-#fmsManage .fms-record strong,#fmsManage .fms-record small{display:block}
-#fmsManage .fms-record strong{margin:6px 0}
-#fmsManage progress{width:100%;height:7px;accent-color:#8c2249;display:block;margin:8px 0}
-#fmsManage .fms-detail{min-width:0}
+#fmsManage .fms-stat strong{display:block;font-size:1.5rem;margin-top:4px}#fmsManage .fms-detail{min-width:0}
 #fmsManage .fms-detail-heading{margin:0 0 14px;overflow-wrap:anywhere}
 #fmsManage .fms-timeline{border-left:2px solid #ead5df;margin-left:8px;padding-left:15px}
 #fmsManage .fms-timeline article{position:relative;background:transparent;border:none;padding:8px 0 14px}
@@ -682,11 +675,7 @@ header::before{animation:mpV17HeaderShine 8s ease-in-out infinite alternate!impo
 #fmsManage .fms-link-settings form{display:flex;align-items:end;gap:10px;margin-top:8px;flex-wrap:wrap}
 #fmsManage .fms-link-settings .field{flex:1 1 260px}
 #fmsManage .fms-stats{margin-bottom:18px}
-#fmsManage .fms-stat{background:linear-gradient(135deg,#fff,#fff6fa);box-shadow:0 6px 20px #690e2610}
-#fmsManage .fms-record{overflow-wrap:anywhere;transition:background .2s,border-color .2s,box-shadow .2s}
-#fmsManage .fms-record:hover,#fmsManage .fms-record:focus-visible{border-color:#a4446a;box-shadow:0 4px 12px #810e361c}
-#fmsManage .fms-records{margin:10px -4px 0}
-#fmsManage .fms-detail,#fmsManage .fms-list-panel{padding:20px;margin:0}
+#fmsManage .fms-stat{background:linear-gradient(135deg,#fff,#fff6fa);box-shadow:0 6px 20px #690e2610}#fmsManage .fms-detail,#fmsManage .fms-list-panel{padding:20px;margin:0}
 #fmsManage .fms-timeline{padding-left:20px;margin-top:12px}
 #fmsManage .fms-timeline article:before{left:-27px}
 #fmsManage .fms-timeline article{margin-bottom:5px}
@@ -719,8 +708,7 @@ header::before{animation:mpV17HeaderShine 8s ease-in-out infinite alternate!impo
 <p id="linkedFmsMessage" role="status"></p>
 <div class="fms-workspace">
   <section class="panel fms-list-panel">
-    <div class="field"><label for="linkedFmsSearch">Search records</label><input id="linkedFmsSearch" type="search" placeholder="Name or record ID" oninput="renderLinkedFms()"></div>
-    <div id="linkedFmsRecords" class="fms-records" aria-label="FMS records"></div>
+    <div class="field"><label for="linkedFmsRecord">Record</label><select id="linkedFmsRecord" onchange="selectLinkedFmsRecord()"></select></div>
     <h3 class="fms-assigned-title">Your assigned steps</h3>
     <div class="fms-scroll" id="linkedFmsSteps" tabindex="0"></div>
   </section>
@@ -2274,7 +2262,9 @@ async function refreshLinkedFms() {
   $('linkedFmsSteps').replaceChildren();
   $('linkedFmsFlow').replaceChildren();
   $('linkedFmsDetails').replaceChildren();
-  $('linkedFmsRecords').replaceChildren();
+  const recordSelect=$('linkedFmsRecord');
+  recordSelect.replaceChildren(new Option('Loading records…',''));
+  recordSelect.disabled=true;
   for (const stat of ['Open','Pending','Overdue','Completed']) $('linkedFms'+stat).textContent='—';
   try {
     const result=await linkedFmsCall('list',{employee});
@@ -2289,7 +2279,10 @@ async function refreshLinkedFms() {
     message.textContent=[linkedFmsData.length?'':'No linked FMS is assigned to this employee.',...(result.errors||[])].filter(Boolean).join(' · ');
     renderLinkedFms();
   } catch(error) {
-    if (stillCurrent()) message.textContent=errorText(error);
+    if (stillCurrent()) {
+      message.textContent=errorText(error);
+      recordSelect.replaceChildren(new Option('Records unavailable',''));
+    }
   }
 }
 
@@ -2303,39 +2296,21 @@ function renderLinkedFms() {
   $('linkedFmsPending').textContent=steps.filter(step=>step.ready).length;
   $('linkedFmsOverdue').textContent=steps.filter(step=>step.status==='Overdue').length;
   $('linkedFmsCompleted').textContent=completed;
-  const query=$('linkedFmsSearch').value.trim().toLowerCase();
-  const visible=records.filter(record=>(record.id+' '+record.label).toLowerCase().includes(query));
-  const selected=visible.find(record=>record.id===linkedFmsRecordId)||visible[0];
+  const selected=records.find(record=>record.id===linkedFmsRecordId)||records[0];
   linkedFmsRecordId=selected?.id||'';
-  const list=$('linkedFmsRecords');
-  list.replaceChildren();
-  if (!visible.length) list.textContent='No matching records.';
-  for (const record of visible) {
-    const timeline=record.flow||record.steps;
-    const count=timeline.filter(complete).length;
-    const card=document.createElement('button');
-    card.type='button';
-    card.className='fms-record';
-    card.setAttribute('aria-pressed',String(record===selected));
-    const identity=document.createElement('small');
-    identity.textContent=record.id+' · '+flow.name;
-    const name=document.createElement('strong');
-    name.textContent=record.label||record.id;
-    const progress=document.createElement('progress');
-    progress.max=timeline.length||1;
-    progress.value=count;
-    progress.setAttribute('aria-label','Workflow progress');
-    const status=document.createElement('small');
-    status.textContent=count+'/'+timeline.length+' steps resolved';
-    card.append(identity,name,progress,status);
-    card.onclick=()=>{
-      linkedFmsRecordId=record.id;
-      for (const item of list.children) item.setAttribute('aria-pressed',String(item===card));
-      renderLinkedFmsSteps(flow,record);
-    };
-    list.append(card);
-  }
+  const select=$('linkedFmsRecord');
+  select.replaceChildren(...(records.length
+    ? records.map(record=>new Option(record.label ? record.id+' · '+record.label : record.id,record.id))
+    : [new Option('No records available','')]));
+  select.value=linkedFmsRecordId;
+  select.disabled=!records.length;
   renderLinkedFmsSteps(flow,selected);
+}
+
+function selectLinkedFmsRecord() {
+  linkedFmsRecordId=$('linkedFmsRecord').value;
+  const flow=linkedFmsData.find(flow=>flow.key===$('linkedFmsWorkflow').value);
+  renderLinkedFmsSteps(flow,flow?.records.find(record=>record.id===linkedFmsRecordId));
 }
 
 function renderLinkedFmsSteps(flow,record) {
